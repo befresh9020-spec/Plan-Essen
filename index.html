@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Abendbrett — Essensplaner</title>
+<style>
+/* ============================================================
+   Grundeinstellungen & Typografie
+   ============================================================ */
+* { box-sizing: border-box; }
+html, body { 
+  margin: 0; padding: 0; 
+  background-color: #F4F6F8;
+  color: #1E2A38;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px; line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  /* Kein overflow:hidden mehr, normaler Dokumentenfluss */
+}
+
+/* ============================================================
+   Layout
+   ============================================================ */
+header {
+  position: sticky; top: 0; z-index: 10;
+  background-color: #23395B; color: #fff;
+  padding: 12px 16px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.brand { font-weight: bold; font-size: 1.2rem; }
+.brand span { color: #E0A526; }
+
+nav.tabs {
+  display: flex; gap: 8px;
+}
+.tab-btn {
+  background: none; border: none; color: rgba(255,255,255,0.7);
+  font-size: 1rem; font-weight: 600; padding: 6px 10px; cursor: pointer;
+  border-radius: 6px;
+}
+.tab-btn.active { background-color: rgba(255,255,255,0.2); color: #fff; }
+
+main {
+  max-width: 800px; margin: 0 auto; padding: 16px;
+  padding-bottom: 80px;
+}
+.view { display: none; }
+.view.active { display: block; }
+
+/* ============================================================
+   Wochensteuerung
+   ============================================================ */
+.week-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #fff; padding: 12px; border-radius: 12px;
+  margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+.week-controls button {
+  background: #EDF1F7; border: none; border-radius: 8px;
+  width: 40px; height: 40px; font-size: 1.2rem; color: #23395B;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.week-controls button:active { background: #D9E2EE; }
+.week-info { text-align: center; flex-grow: 1; }
+.week-info strong { display: block; font-size: 1.1rem; }
+.week-info small { color: #5C6B7A; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* ============================================================
+   Tageskarten (Inline, keine Modals)
+   ============================================================ */
+.day-card {
+  background: #fff; border-radius: 12px; margin-bottom: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: 1px solid #E2E8F0;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.day-card.gekocht { background-color: #F5FAF5; border-color: #B7CDB9; }
+.day-card.gekocht .day-label { background-color: #E4F0E4; border-bottom-color: #B7CDB9; }
+
+.day-label {
+  padding: 8px 12px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.day-label b { font-size: 1rem; }
+.day-label small { color: #64748B; font-size: 0.85rem; }
+
+.day-content { padding: 16px 12px; }
+
+/* Anzeige-Modus */
+.display-mode { display: flex; flex-direction: column; gap: 12px; }
+.dish-title { font-size: 1.2rem; font-weight: bold; color: #1E2A38; word-wrap: break-word; }
+.dish-empty { color: #94A3B8; font-style: italic; }
+
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  background: #EDF1F7; color: #23395B; border: none; border-radius: 8px;
+  padding: 8px 14px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+}
+.btn:active { background: #D9E2EE; }
+.btn.primary { background: #E0A526; color: #1E2A38; }
+.btn.primary:active { background: #CFA035; }
+.btn.danger { background: #FEF2F2; color: #B91C1C; }
+.btn.outline { background: transparent; border: 1px solid #CBD5E1; color: #475569; }
+
+.checkbox-wrap {
+  display: inline-flex; align-items: center; gap: 8px; font-weight: bold;
+  color: #3F6B47; cursor: pointer; user-select: none;
+}
+.checkbox-wrap input { width: 22px; height: 22px; accent-color: #4B7F52; }
+
+/* Edit-Modus (Push-Down, kein Overlay) */
+.edit-mode {
+  background: #F8FAFC; padding: 12px; border-radius: 8px;
+  border: 1px dashed #CBD5E1; display: none;
+}
+.edit-mode input[type="text"] {
+  width: 100%; padding: 12px; border: 1px solid #CBD5E1; border-radius: 8px;
+  font-size: 1rem; margin-bottom: 8px;
+}
+.suggestions {
+  max-height: 200px; overflow-y: auto; background: #fff;
+  border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 12px;
+}
+.suggest-item {
+  padding: 12px; border-bottom: 1px solid #E2E8F0; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.suggest-item:last-child { border-bottom: none; }
+.suggest-item:active { background: #F1F5F9; }
+.suggest-name { font-weight: bold; }
+.suggest-meta { font-size: 0.8rem; color: #64748B; }
+
+/* ============================================================
+   Pool View & Settings
+   ============================================================ */
+.pool-item {
+  background: #fff; padding: 12px 16px; border-radius: 12px;
+  border: 1px solid #E2E8F0; margin-bottom: 8px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.pool-item-info strong { display: block; font-size: 1.1rem; }
+.pool-item-info small { color: #64748B; font-size: 0.85rem; }
+
+.setting-card {
+  background: #fff; padding: 16px; border-radius: 12px;
+  border: 1px solid #E2E8F0; margin-bottom: 16px;
+}
+.setting-card label { display: block; font-weight: bold; margin-bottom: 8px; }
+.setting-card input[type="number"] {
+  width: 100%; padding: 10px; border: 1px solid #CBD5E1; border-radius: 8px;
+  font-size: 1rem;
+}
+.setting-card p { font-size: 0.85rem; color: #64748B; margin: 8px 0 0 0; }
+
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #1E2A38; color: #fff; padding: 10px 20px; border-radius: 30px;
+  font-size: 0.9rem; font-weight: bold; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.toast.show { opacity: 1; }
+
+@media (min-width: 600px) {
+  .day-content { display: flex; justify-content: space-between; align-items: center; }
+  .display-mode { flex-direction: row; align-items: center; flex-grow: 1; justify-content: space-between; }
+  .actions { flex-shrink: 0; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Abend<span>brett</span></div>
+  <nav class="tabs">
+    <button class="tab-btn active" data-target="view-plan">Plan</button>
+    <button class="tab-btn" data-target="view-pool">Gerichte</button>
+    <button class="tab-btn" data-target="view-settings">Daten</button>
+  </nav>
+</header>
+
+<main id="view-plan" class="view active">
+  <div class="week-controls">
+    <button id="btn-prev-week" aria-label="Vorherige Woche">←</button>
+    <div class="week-info">
+      <strong id="week-range">01.01. – 07.01.</strong>
+      <small id="week-label">Diese Woche</small>
+    </div>
+    <button id="btn-next-week" aria-label="Nächste Woche">→</button>
+  </div>
+  
+  <div class="actions" style="margin-bottom: 16px;">
+    <button class="btn primary" style="flex-grow: 1;" onclick="wocheFuellen()">Woche automatisch füllen</button>
+    <button class="btn outline" onclick="geheZuHeute()">Heute</button>
+  </div>
+
+  <div id="plan-container"></div>
+</main>
+
+<main id="view-pool" class="view">
+  <div class="setting-card">
+    <h3 style="margin-top:0;">Neues Gericht eintragen</h3>
+    <input type="text" id="new-dish-input" placeholder="Name des Gerichts..." style="width:100%; padding:12px; border:1px solid #CBD5E1; border-radius:8px; font-size:1rem; margin-bottom:8px;">
+    <button class="btn primary" onclick="manuellGerichtAnlegen()">Speichern</button>
+  </div>
+  <h3 style="color: #64748B; font-size: 0.9rem; text-transform: uppercase;">Alle Gerichte</h3>
+  <div id="pool-container"></div>
+</main>
+
+<main id="view-settings" class="view">
+  <div class="setting-card">
+    <label for="set-sperre">Schonfrist (in Wochen)</label>
+    <input type="number" id="set-sperre" min="0" max="52" step="1">
+    <p>So lange wird ein Gericht beim automatischen Würfeln nicht mehr vorgeschlagen, nachdem es gekocht wurde.</p>
+  </div>
+  <div class="setting-card">
+    <h3 style="margin-top:0; color:#B91C1C;">Datenverwaltung</h3>
+    <button class="btn outline" onclick="exportData()" style="margin-bottom: 8px; width: 100%;">Sicherung kopieren (Zwischenablage)</button>
+    <button class="btn danger" onclick="resetData()" style="width: 100%;">Alles zurücksetzen</button>
+  </div>
+</main>
+
+<div id="toast" class="toast">Gespeichert</div>
+
+<script>
+"use strict";
+
+const STORAGE_KEY = "abendbrett-lite";
+const WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+
+// App State
+let db = {
+  gerichte: {}, // { "id1": { id: "id1", name: "Pasta", history: ["2026-08-01"] } }
+  plaene: {},   // { "2026-08-03": [ "id1", null, null, null, null, null, null ] }
+  einstellungen: { sperrwochen: 3 }
+};
+let currentMonday = getMonday(new Date());
+
+// ============================================================
+// Utility / Datum
+// ============================================================
+function getMonday(d) {
+  let date = new Date(d);
+  let day = date.getDay();
+  let diff = date.getDate() - day + (day === 0 ? -6 : 1);
+  return new Date(date.setDate(diff)).setHours(0,0,0,0);
+}
+function addDays(d, days) {
+  let date = new Date(d);
+  date.setDate(date.getDate() + days);
+  return date;
+}
+function formatDate(d) { // YYYY-MM-DD
+  let date = new Date(d);
+  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, '0') + "-" + String(date.getDate()).padStart(2, '0');
+}
+function parseDate(str) {
+  let parts = str.split('-');
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+function shortDate(d) {
+  let date = new Date(d);
+  return String(date.getDate()).padStart(2, '0') + "." + String(date.getMonth() + 1).padStart(2, '0') + ".";
+}
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2);
+}
+function showToast(msg) {
+  let t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+// ============================================================
+// Datenverwaltung
+// ============================================================
+function loadData() {
+  try {
+    let saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      let parsed = JSON.parse(saved);
+      if (parsed.gerichte && typeof parsed.gerichte === "object" && !Array.isArray(parsed.gerichte)) {
+         db = parsed;
+      }
+    }
+  } catch (e) { console.error("Ladefehler", e); }
+  document.getElementById("set-sperre").value = db.einstellungen.sperrwochen;
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+function resetData() {
+  if (confirm("Wirklich alle Daten (Historie, Plan, Gerichte) unwiderruflich löschen?")) {
+    db = { gerichte: {}, plaene: {}, einstellungen: { sperrwochen: 3 } };
+    saveData();
+    renderPlan();
+    renderPool();
+    showToast("Daten gelöscht");
+  }
+}
+function exportData() {
+  let json = JSON.stringify(db);
+  navigator.clipboard.writeText(json).then(() => showToast("In die Zwischenablage kopiert!")).catch(() => prompt("Bitte manuell kopieren:", json));
+}
+
+// ============================================================
+// Logik (Pool & Schonfrist)
+// ============================================================
+function getLastCookedDaysAgo(gid) {
+  let gericht = db.gerichte[gid];
+  if (!gericht || !gericht.history || gericht.history.length === 0) return Infinity;
+  // Finde aktuellstes Datum
+  let sorted = [...gericht.history].sort();
+  let lastStr = sorted[sorted.length - 1];
+  let diffTime = Math.abs(new Date().setHours(0,0,0,0) - parseDate(lastStr).getTime());
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+function getAbstandText(gid) {
+  let days = getLastCookedDaysAgo(gid);
+  if (days === Infinity) return "Noch nie";
+  if (days === 0) return "Heute";
+  if (days === 1) return "Gestern";
+  if (days < 7) return `Vor ${days} Tagen`;
+  let weeks = Math.floor(days / 7);
+  return `Vor ${weeks} Woche${weeks > 1 ? 'n' : ''}`;
+}
+function isInSchonfrist(gid) {
+  let days = getLastCookedDaysAgo(gid);
+  let sperreTage = db.einstellungen.sperrwochen * 7;
+  return days < sperreTage;
+}
+function getAvailableGerichte(excludeIds = []) {
+  let available = [];
+  for (let gid in db.gerichte) {
+    if (!excludeIds.includes(gid) && !isInSchonfrist(gid)) {
+      available.push(gid);
+    }
+  }
+  // Fallback: Wenn alles in der Schonfrist ist, ignoriere die Schonfrist
+  if (available.length === 0) {
+    for (let gid in db.gerichte) {
+      if (!excludeIds.includes(gid)) available.push(gid);
+    }
+  }
+  return available;
+}
+
+// ============================================================
+// Rendering: Plan
+// ============================================================
+function updateWeekUI() {
+  let mo = currentMonday;
+  let so = addDays(mo, 6);
+  document.getElementById("week-range").textContent = shortDate(mo) + " – " + shortDate(so) + " " + new Date(mo).getFullYear();
+  
+  let now = new Date().setHours(0,0,0,0);
+  let diff = (mo - getMonday(now)) / (7 * 24 * 60 * 60 * 1000);
+  let label = "Diese Woche";
+  if (diff === 1) label = "Nächste Woche";
+  else if (diff === -1) label = "Letzte Woche";
+  else if (diff > 1) label = `In ${diff} Wochen`;
+  else if (diff < -1) label = `Vor ${Math.abs(diff)} Wochen`;
+  document.getElementById("week-label").textContent = label;
+}
+
+function getPlanArray(mondayStr) {
+  if (!db.plaene[mondayStr]) {
+    db.plaene[mondayStr] = Array(7).fill(null);
+  }
+  return db.plaene[mondayStr];
+}
+
+function renderPlan() {
+  updateWeekUI();
+  let monStr = formatDate(currentMonday);
+  let plan = getPlanArray(monStr);
+  let container = document.getElementById("plan-container");
+  container.innerHTML = "";
+
+  for (let i = 0; i < 7; i++) {
+    let currentDate = addDays(currentMonday, i);
+    let dateStr = formatDate(currentDate);
+    let entry = plan[i]; // { gid: "...", gekocht: true/false } oder null
+    
+    let isGekocht = entry && entry.gekocht;
+    let gericht = entry ? db.gerichte[entry.gid] : null;
+
+    let article = document.createElement("article");
+    article.className = "day-card " + (isGekocht ? "gekocht" : "");
+    article.innerHTML = `
+      <div class="day-label">
+        <b>${WOCHENTAGE[i]}</b>
+        <small>${shortDate(currentDate)}</small>
+      </div>
+      <div class="day-content">
+        <!-- Anzeige -->
+        <div class="display-mode" id="display-${i}">
+          ${gericht 
+            ? `<div class="dish-title">${escapeHTML(gericht.name)}</div>`
+            : `<div class="dish-empty">Nichts geplant</div>`
+          }
+          <div class="actions">
+            ${gericht 
+              ? `<label class="checkbox-wrap">
+                   <input type="checkbox" onchange="toggleGekocht(${i}, '${dateStr}', this.checked)" ${isGekocht ? 'checked' : ''}>
+                   Gekocht
+                 </label>
+                 <button class="btn" onclick="openEdit(${i})">Ändern</button>
+                 <button class="btn outline" onclick="wuerfelnTag(${i})">🎲</button>
+                 <button class="btn outline danger" onclick="leerenTag(${i})" aria-label="Entfernen">✕</button>`
+              : `<button class="btn primary" onclick="openEdit(${i})">Eintragen</button>
+                 <button class="btn outline" onclick="wuerfelnTag(${i})">🎲 Würfeln</button>`
+            }
+          </div>
+        </div>
+        
+        <!-- Push-Down Editor (Versteckt) -->
+        <div class="edit-mode" id="edit-${i}">
+          <input type="text" id="input-${i}" placeholder="Gericht suchen oder neu eingeben..." oninput="filterSuggestions(${i}, '${dateStr}')">
+          <div class="suggestions" id="sugg-${i}"></div>
+          <button class="btn outline" onclick="closeEdit(${i})" style="width:100%">Abbrechen</button>
+        </div>
+      </div>
+    `;
+    container.appendChild(article);
+  }
+}
+
+// ============================================================
+// Interaktionen Plan
+// ============================================================
+function toggleGekocht(dayIndex, dateStr, isChecked) {
+  let monStr = formatDate(currentMonday);
+  let plan = db.plaene[monStr];
+  let entry = plan[dayIndex];
+  if (!entry) return;
+  
+  entry.gekocht = isChecked;
+  let gericht = db.gerichte[entry.gid];
+  
+  if (gericht) {
+    if (!gericht.history) gericht.history = [];
+    if (isChecked) {
+      if (!gericht.history.includes(dateStr)) gericht.history.push(dateStr);
+    } else {
+      gericht.history = gericht.history.filter(d => d !== dateStr);
+    }
+  }
+  saveData();
+  renderPlan();
+  renderPool(); // Update Historie-Texte
+}
+
+function wuerfelnTag(dayIndex) {
+  let monStr = formatDate(currentMonday);
+  let plan = db.plaene[monStr];
+  
+  // Aktuell verplante IDs in dieser Woche sammeln
+  let usedInWeek = plan.filter(e => e !== null).map(e => e.gid);
+  let available = getAvailableGerichte(usedInWeek);
+  
+  if (available.length === 0) {
+    alert("Der Gerichte-Pool ist leer oder zu klein zum Würfeln!");
+    return;
+  }
+  
+  let randomGid = available[Math.floor(Math.random() * available.length)];
+  setTagGericht(dayIndex, randomGid);
+}
+
+function wocheFuellen() {
+  let monStr = formatDate(currentMonday);
+  let plan = getPlanArray(monStr);
+  let count = 0;
+  
+  for (let i = 0; i < 7; i++) {
+    if (plan[i] === null) {
+      let usedInWeek = plan.filter(e => e !== null).map(e => e.gid);
+      let available = getAvailableGerichte(usedInWeek);
+      if (available.length > 0) {
+        let randomGid = available[Math.floor(Math.random() * available.length)];
+        plan[i] = { gid: randomGid, gekocht: false };
+        count++;
+      }
+    }
+  }
+  
+  if (count > 0) {
+    saveData();
+    renderPlan();
+    showToast(`${count} Tage gefüllt`);
+  } else {
+    showToast("Woche ist bereits voll oder Pool leer");
+  }
+}
+
+function leerenTag(dayIndex) {
+  let monStr = formatDate(currentMonday);
+  db.plaene[monStr][dayIndex] = null;
+  saveData();
+  renderPlan();
+}
+
+function setTagGericht(dayIndex, gid) {
+  let monStr = formatDate(currentMonday);
+  // Falls das Gericht schon woanders in der Woche ist, das alte löschen (Tauschen-Logik vereinfacht)
+  let plan = getPlanArray(monStr);
+  for(let i=0; i<7; i++) {
+     if(plan[i] && plan[i].gid === gid && i !== dayIndex) {
+        plan[i] = null; // Vermeide Duplikate in derselben Woche
+     }
+  }
+  
+  plan[dayIndex] = { gid: gid, gekocht: false };
+  saveData();
+  renderPlan();
+}
+
+// ============================================================
+// Inline Editor Logik
+// ============================================================
+function openEdit(dayIndex) {
+  document.getElementById(`display-${dayIndex}`).style.display = "none";
+  document.getElementById(`edit-${dayIndex}`).style.display = "block";
+  let input = document.getElementById(`input-${dayIndex}`);
+  input.focus();
+  filterSuggestions(dayIndex, formatDate(addDays(currentMonday, dayIndex))); // Leere Suche initial rendern
+}
+function closeEdit(dayIndex) {
+  document.getElementById(`edit-${dayIndex}`).style.display = "none";
+  document.getElementById(`display-${dayIndex}`).style.display = "flex";
+}
+
+function filterSuggestions(dayIndex, dateStr) {
+  let query = document.getElementById(`input-${dayIndex}`).value.toLowerCase().trim();
+  let suggContainer = document.getElementById(`sugg-${dayIndex}`);
+  suggContainer.innerHTML = "";
+  
+  let matches = [];
+  for (let gid in db.gerichte) {
+    if (db.gerichte[gid].name.toLowerCase().includes(query)) {
+      matches.push(db.gerichte[gid]);
+    }
+  }
+  
+  // Sortiere nach Name
+  matches.sort((a,b) => a.name.localeCompare(b.name));
+  
+  // Rendering
+  if (matches.length > 0) {
+    matches.forEach(g => {
+      let div = document.createElement("div");
+      div.className = "suggest-item";
+      let historyText = isInSchonfrist(g.id) ? `<span style="color:#B91C1C">Schonfrist</span>` : getAbstandText(g.id);
+      div.innerHTML = `
+        <span class="suggest-name">${escapeHTML(g.name)}</span>
+        <span class="suggest-meta">${historyText}</span>
+      `;
+      div.onclick = () => {
+        setTagGericht(dayIndex, g.id);
+      };
+      suggContainer.appendChild(div);
+    });
+  }
+  
+  // Zeige "Neu anlegen" Button wenn Text eingegeben wurde
+  if (query.length > 0) {
+    let createDiv = document.createElement("div");
+    createDiv.className = "suggest-item";
+    createDiv.style.backgroundColor = "#F0FDF4";
+    createDiv.innerHTML = `<span class="suggest-name" style="color:#166534">➕ Neu: "${escapeHTML(query)}"</span>`;
+    createDiv.onclick = () => {
+      let newId = generateId();
+      db.gerichte[newId] = { id: newId, name: query, history: [] };
+      setTagGericht(dayIndex, newId);
+      renderPool();
+    };
+    suggContainer.appendChild(createDiv);
+  }
+}
+
+// ============================================================
+// Rendering: Pool
+// ============================================================
+function renderPool() {
+  let container = document.getElementById("pool-container");
+  container.innerHTML = "";
+  
+  let gerichteArr = Object.values(db.gerichte);
+  gerichteArr.sort((a,b) => a.name.localeCompare(b.name));
+  
+  if (gerichteArr.length === 0) {
+    container.innerHTML = `<p style="color:#64748B; text-align:center;">Der Pool ist leer.</p>`;
+    return;
+  }
+  
+  gerichteArr.forEach(g => {
+    let div = document.createElement("div");
+    div.className = "pool-item";
+    div.innerHTML = `
+      <div class="pool-item-info">
+        <strong>${escapeHTML(g.name)}</strong>
+        <small>Zuletzt: ${getAbstandText(g.id)}</small>
+      </div>
+      <button class="btn outline danger" onclick="deleteGericht('${g.id}')">✕</button>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function manuellGerichtAnlegen() {
+  let input = document.getElementById("new-dish-input");
+  let name = input.value.trim();
+  if (!name) return;
+  
+  let newId = generateId();
+  db.gerichte[newId] = { id: newId, name: name, history: [] };
+  input.value = "";
+  saveData();
+  renderPool();
+  showToast("Gespeichert");
+}
+
+function deleteGericht(gid) {
+  if (confirm("Gericht aus dem Pool löschen? (Bleibt im alten Wochenplan stehen, falls schon eingetragen)")) {
+    delete db.gerichte[gid];
+    saveData();
+    renderPool();
+  }
+}
+
+// ============================================================
+// Init & Event Listener
+// ============================================================
+function escapeHTML(str) {
+  let div = document.createElement('div');
+  div.innerText = str;
+  return div.innerHTML;
+}
+
+// Navigation
+document.getElementById("btn-prev-week").addEventListener("click", () => {
+  currentMonday = addDays(currentMonday, -7);
+  renderPlan();
+});
+document.getElementById("btn-next-week").addEventListener("click", () => {
+  currentMonday = addDays(currentMonday, 7);
+  renderPlan();
+});
+function geheZuHeute() {
+  currentMonday = getMonday(new Date());
+  renderPlan();
+}
+
+// Tab Switching
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", (e) => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    
+    e.target.classList.add("active");
+    document.getElementById(e.target.dataset.target).classList.add("active");
+    window.scrollTo(0,0);
+  });
+});
+
+// Einstellungen
+document.getElementById("set-sperre").addEventListener("change", (e) => {
+  let val = parseInt(e.target.value);
+  if (!isNaN(val) && val >= 0) {
+    db.einstellungen.sperrwochen = val;
+    saveData();
+    showToast("Schonfrist gespeichert");
+  }
+});
+
+// App Start
+loadData();
+renderPlan();
+renderPool();
+
+</script>
+</body>
+</html>
